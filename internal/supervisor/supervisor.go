@@ -73,7 +73,6 @@ func New(cfg *config.Config, log *slog.Logger) (*Supervisor, error) {
 
 	client := protocol.NewClient(cfg.APIURL, version)
 	client.WebsiteURL = cfg.WebsiteURL
-	client.ClientID = cfg.AuthClientID
 
 	return &Supervisor{
 		cfg: cfg, client: client, log: log,

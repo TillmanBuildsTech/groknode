@@ -139,11 +139,18 @@ See [`PLAN.md`](PLAN.md) for the phased roadmap.
 A nightly GitHub Actions job (`.github/workflows/nightly.yml`) downloads the
 current stable Grok Bot and verifies the assumptions groknode relies on:
 package layout, the in-asar daemon entry, the embedded Electron version, that a
-matching stock Electron is still published, and that the hardcoded default OAuth
-client ID (`config.defaultClientID`) is still present in the shipped package. If
-Cursor ships a breaking
+matching stock Electron is still published, and that the vendor's auth
+endpoints (`/loginDeepControl`, `/auth/poll`, `/oauth/token`) are still where
+we expect them. If Cursor ships a breaking
 change, it opens a tracking issue before users hit it. Keep this job green — it
 is the project's early-warning system.
+
+> **OAuth client ID (retired 2026-12):** Grok Bot 1.7.0 stopped shipping the
+> shared public OAuth client ID and its reference client now sends only
+> `grant_type` + `refresh_token` on the refresh grant. groknode mirrors that
+> request exactly and no longer has a `defaultClientID` / `SAND_AUTH_CLIENT_ID`.
+> Asserting the old constant's presence is what kept the nightly red; the job
+> now checks the endpoint contract instead.
 
 ---
 
