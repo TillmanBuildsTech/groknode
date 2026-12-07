@@ -24,8 +24,11 @@ func (c *Client) Refresh(ctx context.Context, creds Credentials) (Credentials, b
 	if !auth.ExpiresSoon(creds.AccessToken, c.now().UnixMilli(), tokenRefreshMarginMs) {
 		return creds, false, nil
 	}
+	// Mirrors the reference client exactly: the refresh grant carries only
+	// grant_type + refresh_token. Cursor stopped sending a client_id here (and
+	// stopped shipping the shared public client ID in the package at 1.7.0), so
+	// groknode no longer has one to send.
 	body, err := c.postJSON(ctx, "/oauth/token", map[string]any{
-		"client_id":     c.ClientID,
 		"grant_type":    "refresh_token",
 		"refresh_token": creds.RefreshToken,
 	}, nil, "OAuth refresh")

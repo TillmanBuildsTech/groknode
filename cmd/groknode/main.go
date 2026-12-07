@@ -106,7 +106,6 @@ func newClient(cfg *config.Config) *protocol.Client {
 	}
 	client := protocol.NewClient(cfg.APIURL, version)
 	client.WebsiteURL = cfg.WebsiteURL
-	client.ClientID = cfg.AuthClientID
 	return client
 }
 

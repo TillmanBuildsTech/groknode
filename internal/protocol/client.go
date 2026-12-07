@@ -20,7 +20,6 @@ type Credentials = auth.Credentials
 type Client struct {
 	BaseURL       string
 	WebsiteURL    string
-	ClientID      string
 	ClientVersion string
 	HTTP          *http.Client
 	Now           func() time.Time // injectable clock for tests

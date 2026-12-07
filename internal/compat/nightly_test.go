@@ -14,8 +14,6 @@ import (
 	"regexp"
 	"testing"
 	"time"
-
-	"github.com/TillmanBuildsTech/groknode/internal/config"
 )
 
 func envOr(key, def string) string {
@@ -81,42 +79,42 @@ func TestLatestPackageStructure(t *testing.T) {
 	//    still be published upstream (groknode fetch-runtime downloads it).
 	assertElectronPublished(t, full)
 
-	// 6. The hardcoded OAuth client ID default must still ship inside the
-	//    vendor package. If Cursor rotates it, our refresh_token grant starts
-	//    failing; catching the drift here lets us update config.defaultClientID
-	//    before users hit broken auth.
-	assertClientIDPresent(t, appBinary, asar)
+	// 6. The auth endpoints groknode rides must still exist in the vendor
+	//    package: the browser sign-in page path, the backend login poll, and the
+	//    refresh grant endpoint. If Cursor renames or relocates any of these,
+	//    `groknode login` and background token renewal break for every user.
+	assertAuthContractPresent(t, appBinary, asar)
 }
 
-// assertClientIDPresent verifies the default OAuth client ID groknode uses is
-// still embedded in the shipped vendor package. The default is resolved exactly
-// as the running binary resolves it (env override cleared), so this tracks the
-// real constant rather than a duplicated literal.
-func assertClientIDPresent(t *testing.T, appBinary, asar string) {
-	t.Helper()
-	t.Setenv("SAND_AUTH_CLIENT_ID", "")
-	cfg, err := config.Load()
-	if err != nil {
-		t.Fatalf("config.Load: %v", err)
-	}
-	id := cfg.AuthClientID
-	if id == "" {
-		t.Fatal("default AuthClientID resolved empty")
-	}
+// authContractEndpoints are the vendor-side literals groknode depends on. The
+// reference client builds its sign-in URL from "/loginDeepControl", polls
+// "/auth/poll", and renews the refresh_token grant at "/oauth/token".
+var authContractEndpoints = []string{"/loginDeepControl", "/auth/poll", "/oauth/token"}
 
-	// The client ID is a string literal in the bundled JS (inside app.asar);
-	// scan the binary too as a fallback in case the vendor relocates it.
-	for _, path := range []string{asar, appBinary} {
-		ok, err := FileContains(path, id)
-		if err != nil {
-			t.Fatalf("scan %s: %v", path, err)
+// assertAuthContractPresent verifies those endpoint literals are still shipped
+// in the vendor package. groknode no longer needs an OAuth client ID: since
+// Grok Bot 1.7.0 the reference client sends only grant_type + refresh_token on
+// the refresh grant, so the shared public client ID is gone from the bundle and
+// asserting its presence (the old check) can never pass again.
+func assertAuthContractPresent(t *testing.T, appBinary, asar string) {
+	t.Helper()
+	for _, endpoint := range authContractEndpoints {
+		found := false
+		for _, path := range []string{asar, appBinary} {
+			ok, err := FileContains(path, endpoint)
+			if err != nil {
+				t.Fatalf("scan %s: %v", path, err)
+			}
+			if ok {
+				t.Logf("auth endpoint %q present in %s", endpoint, path)
+				found = true
+				break
+			}
 		}
-		if ok {
-			t.Logf("OAuth client ID present in %s", path)
-			return
+		if !found {
+			t.Fatalf("auth endpoint %q not found in vendor package (asar or binary) -- Cursor may have changed the sign-in/token flow; groknode login and token refresh depend on it", endpoint)
 		}
 	}
-	t.Fatalf("OAuth client ID %q not found in vendor package (asar or binary) -- Cursor may have rotated it; update config.defaultClientID", id)
 }
 
 func assertElectronPublished(t *testing.T, version string) {
